@@ -11,8 +11,9 @@ export const defaultProfile = {
   activity: 'Trabajo administrativo',
   start: '08:00',
   end: '16:00',
-  activeReminder: true,
-  eyeReminder: true,
+  pauseRoutines: ['full', 'neck'],
+  activeReminder: false,
+  eyeReminder: false,
 };
 
 export const emptyJournal = {
@@ -33,6 +34,10 @@ export function readJournal() {
     throw new Error('Formato de almacenamiento inválido');
   }
   const profile = { ...defaultProfile, ...value.profile };
+  profile.pauseRoutines = defaultProfile.pauseRoutines.map((fallback, index) => {
+    const rid = profile.pauseRoutines?.[index];
+    return Object.hasOwn(titles, rid) ? rid : fallback;
+  });
   if (!validSchedule(profile.start, profile.end)) {
     profile.start = defaultProfile.start;
     profile.end = defaultProfile.end;

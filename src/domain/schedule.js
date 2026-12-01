@@ -1,5 +1,5 @@
 import { clock, DAILY_PAUSES, minutesOf, PAUSE_MINUTES } from './time.js';
-import { realActive } from './storage.js';
+import { defaultProfile, realActive } from './storage.js';
 
 export function daySchedule(journal, day) {
   const { start, end } = journal.profile;
@@ -23,12 +23,15 @@ export function daySchedule(journal, day) {
     if (session) claimed.add(session);
     return {
       key,
+      index,
       scheduled,
       time: clock(scheduled),
       delay,
       notified: Boolean(meta?.notified),
       session,
-      rid: index === 0 ? 'full' : 'neck',
+      preferredRid:
+        journal.profile.pauseRoutines?.[index] ??
+        defaultProfile.pauseRoutines[index],
     };
   });
 
@@ -37,7 +40,7 @@ export function daySchedule(journal, day) {
     const session = slot.session ?? unassigned.shift();
     return {
       ...slot,
-      rid: session?.rid ?? slot.rid,
+      rid: session?.rid ?? slot.preferredRid,
       status: session ? 'done' : slot.delay ? 'postponed' : 'pending',
     };
   });

@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   ExercisePage,
+  PreparePage,
   ReminderPage,
   VisualPage,
 } from './components/ActivityPages.jsx';
@@ -10,6 +11,7 @@ import ResultsPage from './components/ResultsPage.jsx';
 import { ProfilePage, SchedulePage } from './components/SettingsPages.jsx';
 import { destinations, Login, Shell } from './components/Shell.jsx';
 import { recordActivity } from './domain/journal.js';
+import { routines } from './domain/routines.js';
 import {
   daySchedule,
   dueSlot,
@@ -22,7 +24,7 @@ import {
   realActive,
   SESSION_KEY,
 } from './domain/storage.js';
-import { DAILY_PAUSES, dayKey, EYE_INTERVAL } from './domain/time.js';
+import { DAILY_PAUSES, dayKey, EYE_INTERVAL, localTime } from './domain/time.js';
 import { makeExercise, makeVisual } from './domain/timers.js';
 import { useActivity } from './hooks/useActivity.js';
 import { useJournal } from './hooks/useJournal.js';
@@ -30,6 +32,7 @@ import { useJournal } from './hooks/useJournal.js';
 const pages = new Set([
   ...destinations.map((item) => item.id),
   'registro',
+  'preparar',
   'ejercicio',
   'visual',
   'recordatorio',
@@ -53,10 +56,7 @@ function initialSession() {
 }
 
 function notificationStatus() {
-  if (!('Notification' in window)) return 'no disponible';
-  return { granted: 'permitido', denied: 'bloqueado', default: 'sin decidir' }[
-    Notification.permission
-  ];
+  return 'Notification' in window ? Notification.permission : 'unavailable';
 }
 
 function notifySystem(title, body) {
@@ -74,11 +74,14 @@ export default function App() {
   const { signedIn } = session;
   const [route, setRoute] = useState(currentPage);
   const [day, setDay] = useState(dayKey);
+  const [currentTime, setCurrentTime] = useState(localTime);
   const [toast, setToast] = useState(null);
   const [permission, setPermission] = useState(notificationStatus);
   const [reminderKey, setReminderKey] = useState(null);
   const [visualResult, setVisualResult] = useState(null);
+  const [preparation, setPreparation] = useState(null);
   const toastTimeout = useRef(null);
+  const scrollContainer = useRef(null);
   const generation = useRef(0);
   const committing = useRef(false);
   const checkingReminder = useRef(false);
@@ -93,6 +96,13 @@ export default function App() {
   );
   const limit = done === DAILY_PAUSES;
   const slots = daySchedule(journal, day);
+  const nextEye = new Date(journal.nextEyeAt);
+  const nextVisualTime =
+    permission === 'granted' &&
+    journal.profile.eyeReminder &&
+    journal.nextEyeAt > 0
+      ? localTime(nextEye)
+      : null;
   const openSlot = slots.find((slot) => slot.status !== 'done');
   const reminderSlot = reminderKey
     ? slots.find((slot) => slot.key === reminderKey && slot.status !== 'done')
@@ -104,11 +114,13 @@ export default function App() {
       : '';
   const page =
     (route === 'ejercicio' && activity?.kind !== 'exercise') ||
+    (route === 'preparar' && !preparation) ||
     (route === 'visual' && activity?.kind !== 'visual' && !visualResult)
       ? 'mi-dia'
       : route;
 
   function move(next) {
+    if (next !== 'preparar') setPreparation(null);
     setRoute(next);
     if (location.hash !== '#' + next) location.hash = next;
   }
@@ -160,6 +172,13 @@ export default function App() {
         : 'Termina el descanso visual en curso.',
     );
     return true;
+  }
+
+  function preparePause(rid = null, slotKey = null) {
+    if (committing.current || returnToActivity()) return;
+    setPreparation({ rid, slotKey, from: page });
+    move('preparar');
+    setToast(null);
   }
 
   function startRoutine(rid, slotKey = null) {
@@ -294,25 +313,45 @@ export default function App() {
     return true;
   }
 
+  async function changeRoutine(key, rid) {
+    if (!routines.includes(rid)) return;
+    const result = await update((saved) => {
+      const slot = daySchedule(saved, dayKey()).find((entry) => entry.key === key);
+      if (!slot || slot.preferredRid === rid) return null;
+      const pauseRoutines = [...saved.profile.pauseRoutines];
+      pauseRoutines[slot.index] = rid;
+      return { ...saved, profile: { ...saved.profile, pauseRoutines } };
+    });
+    if (result.applied) {
+      show(
+        result.saved ? 'Rutina guardada.' : 'La rutina cambió solo en esta pestaña.',
+        !result.saved,
+      );
+    }
+  }
+
   async function askPermission() {
-    if (!('Notification' in window)) {
-      show('Este navegador admite los avisos dentro de la página.', true);
-      return;
-    }
+    let status = notificationStatus();
     try {
-      await Notification.requestPermission();
-      setPermission(notificationStatus());
-      show(
-        Notification.permission === 'granted'
-          ? 'Notificaciones del navegador permitidas.'
-          : 'Los avisos dentro de la página siguen disponibles.',
-      );
+      if (status === 'default') {
+        await Notification.requestPermission();
+        status = notificationStatus();
+      }
     } catch {
-      show(
-        'No se pudo solicitar permiso para las notificaciones del sistema.',
-        true,
-      );
+      show('No se pudo solicitar el permiso de notificaciones.', true);
+      return false;
     }
+    setPermission(status);
+    if (status === 'granted') return true;
+    show(
+      status === 'denied'
+        ? 'Los avisos están bloqueados. Puedes permitirlos en el navegador.'
+        : status === 'unavailable'
+          ? 'Este navegador no admite avisos del sistema.'
+          : 'Para activar el recordatorio, permite los avisos del navegador.',
+      true,
+    );
+    return false;
   }
 
   function exportCsv() {
@@ -328,21 +367,12 @@ export default function App() {
     show('Reporte CSV exportado.');
   }
 
-  function openReminder() {
-    if (committing.current || returnToActivity()) return;
-    if (limit) {
-      show('Ya completaste las dos pausas activas de hoy.');
-      return;
-    }
-    setReminderKey(null);
-    move('recordatorio');
-  }
-
   const routeChanged = useEffectEvent(() => {
     const next = currentPage();
     if (signedIn && next === 'visual' && !visualResult && !timer.current()) {
-      startVisual();
+      preparePause();
     } else {
+      if (next !== 'preparar') setPreparation(null);
       setRoute(next);
     }
   });
@@ -353,7 +383,7 @@ export default function App() {
   }, []);
 
   const adjustScreen = useEffectEvent(() => {
-    window.scrollTo(0, 0);
+    scrollContainer.current?.scrollTo(0, 0);
     const value = timer.current();
     if (value?.kind === 'exercise' && route !== 'ejercicio') timer.pause();
     if (value?.kind === 'visual' && route !== 'visual') {
@@ -371,10 +401,16 @@ export default function App() {
     const today = dayKey();
     const now = Date.now();
     if (today !== day) setDay(today);
+    const time = localTime(new Date(now));
+    if (time !== currentTime) setCurrentTime(time);
+    const status = notificationStatus();
+    if (status !== permission) setPermission(status);
     if (
+      status !== 'granted' ||
       checkingReminder.current ||
       committing.current ||
       timer.current() ||
+      route === 'preparar' ||
       route === 'recordatorio' ||
       (route === 'visual' && visualResult)
     )
@@ -398,9 +434,10 @@ export default function App() {
       await update((saved) => {
         if (
           token !== generation.current ||
+          notificationStatus() !== 'granted' ||
           timer.current() ||
           committing.current ||
-          currentPage() === 'recordatorio'
+          ['preparar', 'recordatorio'].includes(currentPage())
         )
           return null;
         slot = canAnnounce(saved);
@@ -410,7 +447,12 @@ export default function App() {
           return { ...saved, nextEyeAt: now + EYE_INTERVAL };
         return null;
       });
-      if (token !== generation.current || timer.current() || committing.current)
+      if (
+        token !== generation.current ||
+        timer.current() ||
+        committing.current ||
+        currentPage() === 'preparar'
+      )
         return;
       if (slot) {
         setReminderKey(slot.key);
@@ -422,7 +464,7 @@ export default function App() {
         );
       } else if (eye) {
         const message = 'Mira un objeto a unos 6 metros durante 20 segundos.';
-        startVisual();
+        preparePause();
         show(message);
         notifySystem('Descanso visual', message);
       }
@@ -444,9 +486,10 @@ export default function App() {
     case 'rutinas':
       content = (
         <Routines
-          start={startRoutine}
+          start={preparePause}
           limit={limit}
-          startVisual={startVisual}
+          startVisual={() => preparePause()}
+          nextVisualTime={nextVisualTime}
         />
       );
       break;
@@ -456,8 +499,9 @@ export default function App() {
           profile={journal.profile}
           slots={slots}
           save={saveProfile}
-          start={startRoutine}
+          start={preparePause}
           postpone={postponeSlot}
+          changeRoutine={changeRoutine}
           permission={permission}
           askPermission={askPermission}
         />
@@ -479,6 +523,18 @@ export default function App() {
       break;
     case 'base-ergonomica':
       content = <ErgonomicsPage />;
+      break;
+    case 'preparar':
+      content = (
+        <PreparePage
+          rid={preparation.rid}
+          back={() => move(preparation.from)}
+          start={() => {
+            if (preparation.rid) startRoutine(preparation.rid, preparation.slotKey);
+            else startVisual();
+          }}
+        />
+      );
       break;
     case 'ejercicio':
       content = (
@@ -512,7 +568,7 @@ export default function App() {
           slot={reminderSlot}
           close={() => move('mi-dia')}
           start={() =>
-            startRoutine(reminderSlot?.rid ?? 'full', reminderSlot?.key)
+            preparePause(reminderSlot?.rid ?? 'full', reminderSlot?.key)
           }
           postpone={async () => {
             if (reminderSlot && (await postponeSlot(reminderSlot.key))) {
@@ -527,12 +583,14 @@ export default function App() {
       content = (
         <Home
           day={day}
+          currentTime={currentTime}
           done={done}
           seconds={seconds}
           limit={limit}
           slots={slots}
-          start={startRoutine}
-          startVisual={startVisual}
+          start={preparePause}
+          startVisual={() => preparePause()}
+          nextVisualTime={nextVisualTime}
         />
       );
   }
@@ -541,11 +599,14 @@ export default function App() {
     <Shell
       page={page}
       name={journal.profile.name}
+      profileActivity={journal.profile.activity}
       warning={warning}
       onLogout={logout}
-      onReminder={openReminder}
+      pendingSlots={slots.filter((slot) => slot.status !== 'done')}
+      visualReminder={dayKey(nextEye) === day ? nextVisualTime : null}
       resume={activity?.kind === 'exercise' && page !== 'ejercicio'}
       toast={toast}
+      scrollContainer={scrollContainer}
     >
       {content}
     </Shell>

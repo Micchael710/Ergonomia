@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { validSchedule } from '../domain/time.js';
 import Agenda from './Agenda.jsx';
-import { MotionPoster } from './MotionVideo.jsx';
-import { Footer, Header } from './Shared.jsx';
+import { Avatar, Header } from './Shared.jsx';
 
 const activities = [
   'Trabajo administrativo',
@@ -75,10 +74,28 @@ export function SchedulePage({
   save,
   start,
   postpone,
+  changeRoutine,
   permission,
   askPermission,
 }) {
   const { submit, error, saving } = useSettingsSubmit(save, false);
+  const [reminders, setReminders] = useState(() => ({
+    activeReminder: permission === 'granted' && profile.activeReminder,
+    eyeReminder: permission === 'granted' && profile.eyeReminder,
+  }));
+  const [requesting, setRequesting] = useState(false);
+
+  async function toggleReminder(event) {
+    const { name, checked } = event.currentTarget;
+    if (checked && permission !== 'granted') {
+      setRequesting(true);
+      const allowed = await askPermission();
+      setRequesting(false);
+      if (!allowed) return;
+    }
+    setReminders((saved) => ({ ...saved, [name]: checked }));
+  }
+
   return (
     <section className="screen" aria-label="Mi jornada">
       <Header
@@ -96,7 +113,9 @@ export function SchedulePage({
               <input
                 name="activeReminder"
                 type="checkbox"
-                defaultChecked={profile.activeReminder}
+                checked={permission === 'granted' && reminders.activeReminder}
+                disabled={requesting}
+                onChange={toggleReminder}
               />
             </label>
             <label className="label-switch working-switch">
@@ -104,15 +123,13 @@ export function SchedulePage({
               <input
                 name="eyeReminder"
                 type="checkbox"
-                defaultChecked={profile.eyeReminder}
+                checked={permission === 'granted' && reminders.eyeReminder}
+                disabled={requesting}
+                onChange={toggleReminder}
               />
             </label>
-            <p className="form-note">
-              Cada pausa dura hasta cinco minutos. Puedes posponerla 10 minutos
-              si hay espacio en la agenda.
-            </p>
-            <button className="primary-btn" disabled={saving}>
-              Guardar mi jornada ✓
+            <button className="primary-btn" disabled={saving || requesting}>
+              Guardar mi jornada
             </button>
             {error && (
               <p className="feedback error" role="alert">
@@ -120,29 +137,20 @@ export function SchedulePage({
               </p>
             )}
           </form>
-          <div className="faux-divider" />
-          <div className="notification-actions">
-            <button className="outline-btn mini-btn" onClick={askPermission}>
-              Activar avisos del navegador
-            </button>
-          </div>
-          <p className="form-note">
-            Los avisos dentro de la página funcionan mientras esté abierta.
-            Permiso de notificaciones: {permission}.
-          </p>
-          <p className="form-note">
-            Las pausas complementan los ajustes de silla, pantalla y teclado.
-          </p>
         </section>
-        <section className="card">
+        <section className="card schedule-agenda">
           <div className="section-line">
             <h3 className="card-title">Pausas programadas</h3>
             <span className="badge-soft">{slots.length} hoy</span>
           </div>
-          <Agenda slots={slots} start={start} postpone={postpone} />
+          <Agenda
+            slots={slots}
+            start={start}
+            postpone={postpone}
+            changeRoutine={changeRoutine}
+          />
         </section>
       </div>
-      <Footer />
     </section>
   );
 }
@@ -157,6 +165,13 @@ export function ProfilePage({ profile, save }) {
         subtitle="Configura tu perfil y tu horario para organizar las pausas."
       />
       <div className="registration-grid">
+        <aside className="registration-display">
+          <Avatar name={profile.name} aria-hidden="true" />
+          <div>
+            <h2>{profile.name || 'Trabajador'}</h2>
+            <p>{profile.activity}</p>
+          </div>
+        </aside>
         <form className="card form-card" onSubmit={submit}>
           <h3>Mi perfil de trabajo</h3>
           <label className="field">
@@ -191,13 +206,7 @@ export function ProfilePage({ profile, save }) {
             Tu horario permite programar dos pausas activas al día.
           </p>
         </form>
-        <aside className="registration-display">
-          <MotionPoster code="N" alt="Postura para la inclinación del cuello" />
-          <h2>Haz espacio para moverte.</h2>
-          <p>Dos pausas activas al día con rutinas de hasta cinco minutos.</p>
-        </aside>
       </div>
-      <Footer />
     </section>
   );
 }

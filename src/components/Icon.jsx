@@ -40,6 +40,7 @@ const drawings = {
       <path d="m8 5 11 7-11 7z" />
     </>
   ),
+  pause: <path d="M9 6v12m6-12v12" strokeWidth="2.5" />,
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

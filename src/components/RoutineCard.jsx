@@ -1,3 +1,4 @@
+import { routinePreview } from '../domain/media.js';
 import {
   descriptions,
   routineBlocks,
@@ -5,8 +6,6 @@ import {
   titles,
 } from '../domain/routines.js';
 import { durationLabel } from '../domain/time.js';
-import Icon from './Icon.jsx';
-import { MotionPoster } from './MotionVideo.jsx';
 
 export default function RoutineCard({ rid, start, limit }) {
   const title = titles[rid];
@@ -20,10 +19,26 @@ export default function RoutineCard({ rid, start, limit }) {
         disabled={limit}
         onClick={() => start(rid)}
       >
-        <MotionPoster className="routine-photo" code={blocks[0]} />
+        <img
+          className="routine-photo"
+          src={routinePreview(rid)}
+          alt=""
+          width={1086}
+          height={362}
+          draggable={false}
+        />
       </button>
       <div className="routine-body">
-        <h3>{title}</h3>
+        <h3>
+          <button
+            type="button"
+            className="routine-title"
+            disabled={limit}
+            onClick={() => start(rid)}
+          >
+            {title}
+          </button>
+        </h3>
         <p>{descriptions[rid]}</p>
         <div className="routine-bottom">
           <span>
@@ -31,12 +46,13 @@ export default function RoutineCard({ rid, start, limit }) {
             {steps === 1 ? 'paso' : 'pasos'}
           </span>
           <button
-            className="play-circle"
-            aria-label={'Reproducir ' + title}
+            type="button"
+            className="soft-btn mini-btn"
+            aria-label={'Iniciar rutina ' + title}
             disabled={limit}
             onClick={() => start(rid)}
           >
-            <Icon name="play" />
+            Iniciar
           </button>
         </div>
       </div>

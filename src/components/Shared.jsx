@@ -1,5 +1,20 @@
 import Icon from './Icon.jsx';
 
+export function Avatar({ name, as: Element = 'span', ...props }) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word.charAt(0).toUpperCase())
+    .join('');
+
+  return (
+    <Element className="avatar" {...props}>
+      {initials || 'PA'}
+    </Element>
+  );
+}
+
 export function Header({ eyebrow, title, subtitle, children }) {
   return (
     <header className="split-header">
@@ -21,7 +36,7 @@ export function Footer() {
   );
 }
 
-export function VisualBanner({ onStart }) {
+export function VisualBanner({ onStart, nextTime }) {
   return (
     <div className="visual-banner">
       <div className="visual-left">
@@ -31,10 +46,13 @@ export function VisualBanner({ onStart }) {
           <small>
             Cada 20 minutos, mira a unos 6 metros durante 20 segundos.
           </small>
+          {nextTime && (
+            <small>Próximo descanso a las <time dateTime={nextTime}>{nextTime}</time></small>
+          )}
         </div>
       </div>
       <button className="text-link" onClick={onStart}>
-        Descansar la vista →
+        Descansar la vista
       </button>
     </div>
   );

@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { routinePreview } from '../domain/media.js';
 import {
+  descriptions,
   movements,
   routineBlocks,
   routinePhases,
@@ -12,20 +14,26 @@ import Icon from './Icon.jsx';
 import MotionVideo, { MotionPoster } from './MotionVideo.jsx';
 
 function Preview({ title, close, closeLabel, compact, children }) {
+  const closeButton = (
+    <button
+      type="button"
+      className={'icon-button close-btn' + (title ? '' : ' preview-close-overlay')}
+      aria-label={'Cerrar ' + closeLabel}
+      onClick={close}
+    >
+      ×
+    </button>
+  );
   return (
     <section className="screen activity-screen" aria-label={closeLabel}>
       <div className="preview-page">
         <div className={'preview-shell' + (compact ? ' compact' : '')}>
-          <div className="preview-head">
-            <span>{title}</span>
-            <button
-              className="icon-button close-btn"
-              aria-label={'Cerrar ' + closeLabel}
-              onClick={close}
-            >
-              ×
-            </button>
-          </div>
+          {title ? (
+            <div className="preview-head">
+              <span>{title}</span>
+              {closeButton}
+            </div>
+          ) : closeButton}
           <div className="preview-body">{children}</div>
         </div>
       </div>
@@ -33,10 +41,69 @@ function Preview({ title, close, closeLabel, compact, children }) {
   );
 }
 
+const routineGoals = {
+  full: 'Interrumpir el tiempo sentado y mover varias partes del cuerpo en una sola pausa.',
+  neck: 'Cambiar la posición del cuello después de mantener la mirada fija.',
+  shoulders: 'Mover los hombros y los brazos después de usar el teclado o el ratón.',
+  wrists: 'Variar la postura de las manos y los antebrazos durante la jornada.',
+  back: 'Cambiar de postura y mover la zona baja de la espalda mientras estás sentado.',
+  legs: 'Movilizar las piernas después de permanecer sentado.',
+};
+
+export function PreparePage({ rid, start, back }) {
+  const title = rid ? titles[rid] : 'Descanso visual';
+  return (
+    <Preview
+      close={back}
+      closeLabel="preparar pausa"
+      compact
+    >
+      <div className="prepare-layout">
+        {rid ? (
+          <picture className="prepare-image">
+            <source media="(min-width: 641px)" srcSet={routinePreview(rid, true)} />
+            <img src={routinePreview(rid)} alt="" width={1086} height={362} draggable={false} />
+          </picture>
+        ) : (
+          <div className="prepare-image prepare-image-visual">
+            <MotionPoster code="G" />
+          </div>
+        )}
+        <div className="prepare-details">
+          <div className="preview-copy">
+            <h2>{title}</h2>
+            <p>
+              {rid
+                ? descriptions[rid]
+                : 'Aparta la vista de la pantalla y mira un objeto a unos 6 metros durante 20 segundos.'}
+            </p>
+            <p>
+              <b>Objetivo</b> ·{' '}
+              {rid
+                ? routineGoals[rid]
+                : 'Dar un descanso a la vista y dejar de enfocar de cerca por un momento.'}
+            </p>
+            <p className="time-label">{rid ? durationLabel(secondsOf(rid)) : '20 s'}</p>
+          </div>
+          <div className="preview-actions">
+            <button type="button" className="outline-btn" onClick={back}>
+              Volver
+            </button>
+            <button type="button" className="primary-btn" onClick={start}>
+              <Icon name="play" /> Iniciar
+            </button>
+          </div>
+        </div>
+      </div>
+    </Preview>
+  );
+}
+
 function ToggleTimer({ running, onClick, disabled }) {
   return (
     <button className="outline-btn" onClick={onClick} disabled={disabled}>
-      {running ? 'Ⅱ Pausar' : '▶ Continuar'}
+      <Icon name={running ? 'pause' : 'play'} />
+      {running ? 'Pausar' : 'Continuar'}
     </button>
   );
 }
@@ -44,12 +111,6 @@ function ToggleTimer({ running, onClick, disabled }) {
 function ExerciseMedia({ activity, movement, phase, transition, repeat }) {
   const [error, setError] = useState(false);
   const mirrored = /derecha|derecho/i.test(phase.name);
-  let note = transition
-    ? 'Fase de descanso o transición. Vuelve a la postura neutra, sin forzar.'
-    : 'El video se repite mientras transcurre la fase. Mantén la postura según las instrucciones.';
-  if (error)
-    note =
-      'El video no se pudo reproducir. Puedes continuar con las instrucciones escritas.';
   return (
     <>
       <MotionVideo
@@ -63,9 +124,9 @@ function ExerciseMedia({ activity, movement, phase, transition, repeat }) {
         onError={() => setError(true)}
       />
       <div className="preview-copy">
-        <p className="eyebrow">{movement.hint}</p>
+        {!transition && <p className="eyebrow">{movement.hint}</p>}
         <h2>{movement.title}</h2>
-        <p>{movement.info}</p>
+        {!transition && <p>{movement.info}</p>}
         <div className="time-display" aria-label="Tiempo de la fase">
           {countdown(activity.left)}
         </div>
@@ -77,12 +138,12 @@ function ExerciseMedia({ activity, movement, phase, transition, repeat }) {
           {phase.name}
           {!activity.running && ' · En pausa'}
         </p>
-        <p className="tiny">
-          Mantén los movimientos suaves, sin dolor ni rebotes. Puedes pausar o
-          terminar antes.
-        </p>
       </div>
-      <p className="exercise-note">{note}</p>
+      {error && !transition && (
+        <p className="exercise-note" role="status">
+          El video no se pudo reproducir. Puedes seguir las instrucciones escritas.
+        </p>
+      )}
     </>
   );
 }
@@ -114,12 +175,7 @@ export function ExercisePage({
     >
       <div className="section-line">
         <span className="small muted">
-          Paso {phase.blockIndex + 1} de {routineBlocks[rid].length} ·{' '}
-          {movement.title}
-        </span>
-        <span className="small muted">
-          Bloque total:{' '}
-          {movement.phases.reduce((sum, step) => sum + step.secs, 0)} s
+          Paso {phase.blockIndex + 1} de {routineBlocks[rid].length}
         </span>
       </div>
       <div
@@ -152,7 +208,6 @@ export function ExercisePage({
             </option>
           ))}
         </select>
-        <span>La duración del estiramiento se mantiene.</span>
       </div>
       <div className="exercise-steps">
         {movement.phases.map(({ name, secs }, i) => (
@@ -182,10 +237,6 @@ export function ExercisePage({
           Siguiente fase
         </button>
       </div>
-      <p className="form-note phase-note">
-        Las fases avanzan automáticamente. También puedes pulsar Siguiente fase
-        para avanzar antes.
-      </p>
     </Preview>
   );
 }

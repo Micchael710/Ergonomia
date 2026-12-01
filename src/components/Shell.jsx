@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { zones } from '../domain/routines.js';
 import Icon from './Icon.jsx';
+import { Avatar, Footer } from './Shared.jsx';
 
 export const destinations = [
   { id: 'mi-dia', label: 'Mi día', icon: 'house' },
@@ -40,44 +42,47 @@ export function Login({ onLogin, warning }) {
     form.elements.password.focus();
   }
   return (
-    <main className="demo-login" aria-labelledby="demoLoginTitle">
-      <form className="card" onSubmit={submit}>
-        <Emblem />
-        <h1 id="demoLoginTitle">Pausa Activa Office</h1>
-        <p className="subtitle">Inicia sesión para abrir tu jornada.</p>
-        <label className="field">
-          Usuario
-          <input
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            required
-          />
-        </label>
-        <label className="field">
-          Contraseña
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        {error && (
-          <p className="login-error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="primary-btn" type="submit">
-          Iniciar sesión
-        </button>
-        {warning && (
-          <p className="note-alert" role="status">
-            {warning}
-          </p>
-        )}
-      </form>
-    </main>
+    <div className="login-layout">
+      <main className="demo-login" aria-labelledby="demoLoginTitle">
+        <form className="card" onSubmit={submit}>
+          <Emblem />
+          <h1 id="demoLoginTitle">Pausa Activa Office</h1>
+          <p className="subtitle">Inicia sesión para abrir tu jornada.</p>
+          <label className="field">
+            Usuario
+            <input
+              name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              required
+            />
+          </label>
+          <label className="field">
+            Contraseña
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          {error && (
+            <p className="login-error" role="alert">
+              {error}
+            </p>
+          )}
+          <button className="primary-btn" type="submit">
+            Iniciar sesión
+          </button>
+          {warning && (
+            <p className="note-alert" role="status">
+              {warning}
+            </p>
+          )}
+        </form>
+      </main>
+      <Footer />
+    </div>
   );
 }
 
@@ -95,24 +100,97 @@ function NavLinks({ page, mobile }) {
   ));
 }
 
+function Notifications({ pendingSlots, visualReminder }) {
+  return (
+    <>
+      <button
+        className="top-icon icon-button"
+        aria-label="Notificaciones"
+        popoverTarget="notification-panel"
+      >
+        <Icon name="bell" />
+      </button>
+      <section
+        className="card topbar-panel notification-panel"
+        id="notification-panel"
+        aria-label="Recordatorios de hoy"
+        popover="auto"
+      >
+        <h2>Recordatorios de hoy</h2>
+        {pendingSlots.length || visualReminder ? (
+          <ul>
+            {pendingSlots.map((slot) => (
+              <li key={slot.key}>
+                <time dateTime={slot.time}>{slot.time}</time>
+                <span>{zones[slot.rid]}</span>
+              </li>
+            ))}
+            {visualReminder && (
+              <li>
+                <time dateTime={visualReminder}>{visualReminder}</time>
+                <span>Descanso visual</span>
+              </li>
+            )}
+          </ul>
+        ) : (
+          <p>No tienes recordatorios pendientes.</p>
+        )}
+      </section>
+    </>
+  );
+}
+
+function ProfileMenu({ name, activity, page, onLogout }) {
+  const panel = useRef(null);
+  return (
+    <>
+      <Avatar
+        as="button"
+        type="button"
+        name={name}
+        className="avatar profile-trigger"
+        aria-label="Menú de perfil"
+        popoverTarget="profile-panel"
+      />
+      <section
+        ref={panel}
+        className="card topbar-panel profile-panel"
+        id="profile-panel"
+        aria-label="Opciones de perfil"
+        popover="auto"
+      >
+        <div className="profile-panel-identity">
+          <strong>{name || 'Trabajador'}</strong>
+          <small>{activity}</small>
+        </div>
+        <a
+          href="#registro"
+          aria-current={page === 'registro' ? 'page' : undefined}
+          onClick={() => panel.current.hidePopover()}
+        >
+          Mi perfil y preferencias
+        </a>
+        <button type="button" onClick={onLogout}>
+          Cerrar sesión
+        </button>
+      </section>
+    </>
+  );
+}
+
 export function Shell({
   page,
   name,
+  profileActivity,
   warning,
   onLogout,
-  onReminder,
+  pendingSlots,
+  visualReminder,
   resume,
   toast,
+  scrollContainer,
   children,
 }) {
-  const initials = name.trim()
-    ? name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((word) => word[0].toUpperCase())
-        .join('')
-    : 'PA';
   return (
     <div className="app">
       <aside className="sidebar">
@@ -139,60 +217,45 @@ export function Shell({
             <br />
             también es importante.
           </p>
-          <a
-            className="account"
-            href="#registro"
-            aria-current={page === 'registro' ? 'page' : undefined}
-          >
-            <span className="avatar">{initials}</span>
-            <span>
-              <b>{name || 'Trabajador'}</b>
-              <small>Mi perfil y preferencias</small>
-            </span>
-          </a>
         </div>
       </aside>
       <div className="site">
         <header className="topbar">
           <a className="bread" href="#mi-dia">
-            Mi espacio <span>/</span> Pausa Activa Office
+            Mi espacio
           </a>
           <div className="topbar-right">
-            <button
-              className="top-icon icon-button"
-              aria-label="Ver recordatorio"
-              onClick={onReminder}
-            >
-              <Icon name="bell" />
-            </button>
-            <a
-              className="avatar"
-              aria-label="Mi perfil"
-              title="Mi perfil"
-              href="#registro"
-              aria-current={page === 'registro' ? 'page' : undefined}
-            >
-              {initials}
-            </a>
-            <button className="outline-btn mini-btn logout" onClick={onLogout}>
-              Cerrar sesión
-            </button>
+            <Notifications
+              pendingSlots={pendingSlots}
+              visualReminder={visualReminder}
+            />
+            <ProfileMenu
+              name={name}
+              activity={profileActivity}
+              page={page}
+              onLogout={onLogout}
+            />
           </div>
         </header>
-        {warning && (
-          <p className="note-alert app-warning" role="status">
-            {warning}
-          </p>
-        )}
-        {resume && (
-          <div className="resume-banner">
-            <span>Tienes una pausa activa en curso.</span>
-            <a className="soft-btn mini-btn" href="#ejercicio">
-              Volver a la pausa
-            </a>
-          </div>
-        )}
-        <main id="contenido">{children}</main>
+        <div className="site-content" ref={scrollContainer}>
+          <main id="contenido">
+            {warning && (
+              <p className="note-alert app-warning" role="status">
+                {warning}
+              </p>
+            )}
+            {resume && (
+              <div className="resume-banner">
+                <span>Tienes una pausa activa en curso.</span>
+                <a className="soft-btn mini-btn" href="#ejercicio">
+                  Volver a la pausa
+                </a>
+              </div>
+            )}
+            {children}
+          </main>
+          <Footer />
+        </div>
       </div>
       <nav className="mobile-tabbar" aria-label="Navegación móvil">
         <NavLinks page={page} mobile />

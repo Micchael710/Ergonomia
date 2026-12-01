@@ -23,9 +23,16 @@ async function open(page, time = morning) {
   ).toBeVisible();
 }
 
-function navigate(page, name) {
-  if (name === 'Mi perfil')
-    return page.getByRole('link', { name, exact: true }).click();
+async function openProfileMenu(page) {
+  await page.getByRole('button', { name: 'Menú de perfil' }).click();
+  return page.getByRole('region', { name: 'Opciones de perfil' });
+}
+
+async function navigate(page, name) {
+  if (name === 'Mi perfil') {
+    const menu = await openProfileMenu(page);
+    return menu.getByRole('link', { name: 'Mi perfil y preferencias' }).click();
+  }
   return page
     .getByRole('navigation', { name: 'Menú principal' })
     .getByRole('link', { name, exact: true })
@@ -50,6 +57,13 @@ function readJournal(page) {
 async function finishBySkipping(page, routine = 'full') {
   const next = page.getByRole('button', { name: 'Siguiente fase' });
   for (const _phase of routinePhases[routine]) await next.click();
+}
+
+async function confirmPause(page) {
+  await page
+    .getByRole('region', { name: 'preparar pausa' })
+    .getByRole('button', { name: 'Iniciar', exact: true })
+    .click();
 }
 
 test('inicio y cierre de sesión, perfil, jornada y posposición de 10 minutos', async ({
@@ -80,13 +94,14 @@ test('inicio y cierre de sesión, perfil, jornada y posposición de 10 minutos',
     page.getByRole('heading', { name: 'Tu día, con más pausas.' }),
   ).toBeVisible();
   await navigate(page, 'Mi jornada');
-  await expect(page.getByText('11:17', { exact: true })).toBeVisible();
+  const agenda = page.getByRole('region', { name: 'Mi jornada' });
+  await expect(agenda.getByText('11:17', { exact: true })).toBeVisible();
   await page
     .getByRole('button', { name: 'Posponer 10 min la pausa de las 11:17' })
     .click();
-  await expect(page.getByText('11:27', { exact: true })).toBeVisible();
+  await expect(agenda.getByText('11:27', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText('11:27', { exact: true })).toBeVisible();
+  await expect(agenda.getByText('11:27', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Fin de jornada')).toHaveValue('17:00');
   await expect(
     page.getByLabel('Recordatorio visual cada 20 minutos'),
@@ -105,7 +120,8 @@ test('inicio y cierre de sesión, perfil, jornada y posposición de 10 minutos',
     page.getByRole('status').filter({ hasText: 'No hay espacio' }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  const profileMenu = await openProfileMenu(page);
+  await profileMenu.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(
     page.getByRole('button', { name: 'Iniciar sesión' }),
   ).toBeVisible();
@@ -127,14 +143,16 @@ test('todas las fases manuales cuentan, las interrumpidas no y hay un máximo di
   page,
 }) => {
   await open(page);
-  const start = page.getByRole('button', { name: 'Comenzar mi pausa' });
+  const start = page.getByRole('button', { name: 'Iniciar ahora' });
   await start.click();
+  await confirmPause(page);
   await page.getByRole('button', { name: 'Terminar antes' }).click();
   await navigate(page, 'Resultados');
   await expect(page.getByText('0%', { exact: true })).toBeVisible();
 
   await navigate(page, 'Mi día');
   await start.click();
+  await confirmPause(page);
   await page.clock.runFor(2400);
   await page.getByRole('button', { name: 'Pausar' }).click();
   await finishBySkipping(page);
@@ -150,6 +168,7 @@ test('todas las fases manuales cuentan, las interrumpidas no y hay un máximo di
   await page
     .getByRole('button', { name: 'Iniciar Activa tus piernas' })
     .click();
+  await confirmPause(page);
   await page.getByRole('button', { name: 'Pausar' }).click();
   await finishBySkipping(page, 'legs');
   await expect(page.getByText('100%', { exact: true })).toBeVisible();
@@ -168,11 +187,19 @@ test('todas las fases manuales cuentan, las interrumpidas no y hay un máximo di
   expect(csv.split('\r\n')).toHaveLength(3);
 
   await navigate(page, 'Mi día');
-  await expect(start).toBeDisabled();
-  await page.getByRole('button', { name: 'Ver recordatorio' }).click();
+  await expect(start).toHaveCount(0);
   await expect(
-    page.getByText('Ya completaste las dos pausas activas de hoy.').first(),
+    page.getByRole('heading', { name: 'Pausas de hoy completadas' }),
   ).toBeVisible();
+  await expect(page.locator('.hero-art img')).toHaveAttribute('src', /completed\.png$/);
+  await page.getByRole('button', { name: 'Notificaciones' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Recordatorios de hoy' }),
+  ).toContainText('No tienes recordatorios pendientes.');
+  await expect(
+    page.getByRole('heading', { name: 'Tu día, con más pausas.' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
   await navigate(page, 'Rutinas');
   await expect(
     page.getByRole('button', { name: 'Iniciar Una pausa completa' }),
@@ -185,7 +212,8 @@ test('avance automático, recuperación en pausa y duración automática complet
   page,
 }) => {
   await open(page);
-  await page.getByRole('button', { name: 'Comenzar mi pausa' }).click();
+  await page.getByRole('button', { name: 'Iniciar ahora' }).click();
+  await confirmPause(page);
   await page.clock.runFor(16_500);
   await expect(page.locator('.time-label')).toHaveText(
     'Relaja y vuelve al centro',
@@ -226,10 +254,22 @@ test('avance automático, recuperación en pausa y duración automática complet
 
 test('recordatorio visual de 20 minutos y descanso de 20 segundos independiente', async ({
   page,
+  context,
 }) => {
+  await context.grantPermissions(['notifications']);
   await open(page);
+  await navigate(page, 'Mi jornada');
+  await page.getByLabel('Recordatorio visual cada 20 minutos').check();
+  await page.getByRole('button', { name: 'Guardar mi jornada' }).click();
   await waitForJournal(page);
   await page.getByRole('button', { name: 'Descansar la vista' }).click();
+  const preparation = page.getByRole('region', { name: 'preparar pausa' });
+  await expect(preparation.getByRole('heading', { name: 'Descanso visual' })).toBeVisible();
+  await expect(page.getByLabel('Tiempo del descanso visual')).toHaveCount(0);
+  await preparation.getByRole('button', { name: 'Volver' }).click();
+  await expect(page.getByRole('region', { name: 'Mi día' })).toBeVisible();
+  await page.getByRole('button', { name: 'Descansar la vista' }).click();
+  await confirmPause(page);
   await expect(page.getByLabel('Tiempo del descanso visual')).toHaveText(
     '00:20',
   );
@@ -237,6 +277,11 @@ test('recordatorio visual de 20 minutos y descanso de 20 segundos independiente'
   expect((await readJournal(page)).visuals).toHaveLength(0);
 
   await page.clock.fastForward(20 * 60_000 + 1500);
+  await expect(preparation.getByRole('heading', { name: 'Descanso visual' })).toBeVisible();
+  await page.clock.fastForward(25_000);
+  expect((await readJournal(page)).visuals).toHaveLength(0);
+  await expect(page.getByLabel('Tiempo del descanso visual')).toHaveCount(0);
+  await confirmPause(page);
   await expect(
     page.getByRole('heading', { name: /Mira más allá/ }),
   ).toBeVisible();
@@ -264,36 +309,196 @@ test('recordatorio visual de 20 minutos y descanso de 20 segundos independiente'
 
 test('avisa la pausa programada en la aplicación y respeta la posposición', async ({
   page,
+  context,
 }) => {
+  await context.grantPermissions(['notifications']);
   await open(page, new Date(2026, 11, 1, 10, 36));
+  await navigate(page, 'Mi jornada');
+  const select = page.getByLabel('Rutina de la pausa de las 10:37');
+  await select.selectOption('shoulders');
+  await expect(select).toHaveValue('shoulders');
+  await page.getByLabel('Recordatorios de pausas activas').check();
+  await page.getByRole('button', { name: 'Guardar mi jornada' }).click();
   await waitForJournal(page);
   await page.clock.fastForward(62_000);
   await expect(
     page.getByRole('heading', { name: 'Un momento para moverte.' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Posponer 10 min' }).click();
-  await expect(page.getByText('10:47', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Mi jornada' }).getByText('10:47', { exact: true }),
+  ).toBeVisible();
   await page.clock.fastForward(10 * 60_000);
   await expect(
     page.getByRole('heading', { name: 'Un momento para moverte.' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Empezar mi pausa' }).click();
-  await page.clock.fastForward(300_500);
+  await expect(page.getByRole('heading', { name: 'Suelta los hombros' })).toBeVisible();
+  await expect(page.getByLabel('Tiempo de la fase')).toHaveCount(0);
+  await confirmPause(page);
+  await expect(
+    page.getByRole('heading', { name: 'Estiramiento cruzado de hombro' }),
+  ).toBeVisible();
+  await page.clock.fastForward(40_500);
   await expect(page.getByText('50%', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('row').filter({ hasText: 'Una pausa completa' }),
+    page.getByRole('row').filter({ hasText: 'Suelta los hombros' }),
   ).toContainText('Programada');
 });
 
-test('anima la pausa recomendada y el ejercicio, con vistas previas estáticas', async ({
+test('la campana muestra pendientes sin navegar y las rutinas se conservan al día siguiente', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let permission = 'default';
+    Object.defineProperties(Notification, {
+      permission: { get: () => permission },
+      requestPermission: { value: async () => (permission = 'granted') },
+    });
+  });
+  await open(page);
+  await navigate(page, 'Mi jornada');
+  await page.getByLabel('Rutina de la pausa de las 10:37').selectOption('wrists');
+  await page.getByLabel('Rutina de la pausa de las 13:18').selectOption('back');
+  await expect.poll(async () => (await readJournal(page)).profile.pauseRoutines).toEqual(['wrists', 'back']);
+  await page.clock.fastForward(24 * 60 * 60_000);
+  await page.reload();
+  await expect(page.getByLabel('Rutina de la pausa de las 10:37')).toHaveValue('wrists');
+  await expect(page.getByLabel('Rutina de la pausa de las 13:18')).toHaveValue('back');
+
+  const visual = page.getByLabel('Recordatorio visual cada 20 minutos');
+  await expect(visual).not.toBeChecked();
+  await visual.check();
+  await expect(visual).toBeChecked();
+  await expect(page.getByLabel('Recordatorios de pausas activas')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Guardar mi jornada' }).click();
+  await expect.poll(async () => (await readJournal(page)).profile.eyeReminder).toBe(true);
+
+  await page.getByRole('button', { name: 'Iniciar ahora' }).click();
+  await confirmPause(page);
+  const activityUrl = page.url();
+  await page.getByRole('button', { name: 'Notificaciones' }).click();
+  const panel = page.getByRole('region', { name: 'Recordatorios de hoy' });
+  await expect(panel).toContainText('Muñecas');
+  await expect(panel).toContainText('Espalda');
+  await expect(panel).toContainText('Descanso visual');
+  await expect(page).toHaveURL(activityUrl);
+});
+
+test('una pausa completada conserva la rutina realizada al cambiar la próxima jornada', async ({
   page,
 }) => {
   await open(page);
-  const hero = page.locator('.hero-art video');
-  await expect(page.locator('video')).toHaveCount(1);
+  await navigate(page, 'Mi jornada');
+  const first = page.getByLabel('Rutina de la pausa de las 10:37');
+  await first.selectOption('shoulders');
+  await expect(first).toHaveValue('shoulders');
+  await page.getByRole('button', { name: 'Iniciar pausa de las 10:37' }).click();
+  await confirmPause(page);
+  await page.clock.fastForward(40_500);
+  await expect(page.getByText('50%', { exact: true })).toBeVisible();
+  await navigate(page, 'Mi jornada');
+
+  const next = page.getByLabel('Rutina para la próxima jornada de la pausa de las 10:37');
+  await expect(next).toHaveValue('shoulders');
+  await next.selectOption('wrists');
+  await expect(next).toHaveValue('wrists');
+  const completed = page.locator('.timeline-row').filter({ has: next });
+  await expect(completed.locator('.ttext > span')).toHaveText('Hombros');
+  await expect(completed.getByText(/Completada/)).toBeVisible();
+  const journal = await readJournal(page);
+  expect(journal.profile.pauseRoutines).toEqual(['wrists', 'neck']);
+  expect(journal.sessions).toHaveLength(1);
+  expect(journal.sessions[0].rid).toBe('shoulders');
+
+  await navigate(page, 'Resultados');
+  await expect(
+    page.getByRole('row').filter({ hasText: 'Suelta los hombros' }),
+  ).toBeVisible();
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Exportar reporte CSV' }).click();
+  const csv = await readFile(await (await downloadEvent).path(), 'utf8');
+  expect(csv).toContain('Suelta los hombros');
+  expect(csv).not.toContain('Descansa tus manos');
+
+  await page.clock.fastForward(24 * 60 * 60_000);
+  await navigate(page, 'Mi jornada');
+  await expect(first).toHaveValue('wrists');
+  await expect(page.getByLabel('Rutina de la pausa de las 13:18')).toHaveValue('neck');
+});
+
+test('si se rechaza el permiso, los recordatorios siguen desactivados', async ({ page }) => {
+  await page.addInitScript(() => {
+    let permission = 'default';
+    Object.defineProperties(Notification, {
+      permission: { get: () => permission },
+      requestPermission: { value: async () => (permission = 'denied') },
+    });
+  });
+  await open(page, new Date(2026, 11, 1, 10, 36));
+  await navigate(page, 'Mi jornada');
+  const active = page.getByLabel('Recordatorios de pausas activas');
+  const visual = page.getByLabel('Recordatorio visual cada 20 minutos');
+  await active.click();
+  await expect(page.getByRole('status')).toContainText('Los avisos están bloqueados');
+  await expect(active).not.toBeChecked();
+  await visual.click();
+  await expect(visual).not.toBeChecked();
+  await page.getByRole('button', { name: 'Guardar mi jornada' }).click();
+  await expect(page).toHaveURL(/#mi-dia$/);
+  await page.clock.fastForward(22 * 60_000);
+  await expect(page).toHaveURL(/#mi-dia$/);
+  expect((await readJournal(page)).profile).toMatchObject({
+    activeReminder: false,
+    eyeReminder: false,
+  });
+});
+
+test('Mi día muestra y abre la siguiente pausa programada con el horario actualizado', async ({
+  page,
+}) => {
+  await open(page, new Date(2026, 11, 1, 10, 45));
+  const hero = page.locator('.hero');
+  await expect(hero.getByRole('heading')).toHaveText('Libera tu cuello');
+  await navigate(page, 'Mi jornada');
+  await page.getByLabel('Rutina de la pausa de las 13:18').selectOption('legs');
+  await page
+    .getByRole('button', { name: 'Posponer 10 min la pausa de las 13:18' })
+    .click();
+  await navigate(page, 'Mi día');
+  await expect(hero.getByRole('heading')).toHaveText('Activa tus piernas');
+  await expect(hero.getByText('Programada a las 13:28')).toBeVisible();
+  await expect(hero.getByText('00:50')).toBeVisible();
+  await expect(hero.getByText('1 paso guiado')).toBeVisible();
+  await expect(hero.locator('img')).toHaveAttribute('src', /legs\.png$/);
+
+  await hero.getByRole('button', { name: 'Iniciar ahora' }).click();
+  await expect(page.getByRole('heading', { name: 'Activa tus piernas' })).toBeVisible();
+  await expect(page.getByLabel('Tiempo de la fase')).toHaveCount(0);
+  await confirmPause(page);
+  await page.clock.fastForward(50_500);
+  await expect(page.getByText('50%', { exact: true })).toBeVisible();
+  const [{ rid, slotKey, source }] = (await readJournal(page)).sessions;
+  expect({ rid, slotKey, source }).toEqual({
+    rid: 'legs',
+    slotKey: dayKey(morning) + '-pausa-2',
+    source: 'scheduled',
+  });
+  await navigate(page, 'Mi día');
+  await expect(hero.getByText('Pendiente desde las 10:37')).toBeVisible();
+});
+
+test('muestra la próxima pausa con imagen estática y conserva el video durante el ejercicio', async ({
+  page,
+}) => {
+  await open(page);
+  const hero = page.locator('.hero-art img');
+  await expect(hero).toHaveAttribute('src', /full\.png$/);
+  await expect(page.locator('.hero')).toContainText('Tu próxima pausa');
+  await expect(page.locator('video')).toHaveCount(0);
   await expect(page.locator('.home-cards .routine-photo')).toHaveCount(3);
   await expect
-    .poll(() => hero.evaluate((video) => video.currentTime))
+    .poll(() => hero.evaluate((image) => image.naturalWidth))
     .toBeGreaterThan(0);
   await navigate(page, 'Rutinas');
   const posters = page.locator('.routine-card img');
@@ -307,6 +512,7 @@ test('anima la pausa recomendada y el ejercicio, con vistas previas estáticas',
   await page
     .getByRole('button', { name: 'Iniciar Una pausa completa' })
     .click();
+  await confirmPause(page);
   const movement = page.locator('.exercise-motion');
   await expect(page.locator('video')).toHaveCount(1);
   await expect
@@ -381,14 +587,15 @@ test('seis pantallas accesibles en móvil sin desbordamiento horizontal', async 
     ['Mi perfil', 'Tu pausa empieza aquí.'],
     ['Mi día', 'Tu día, con más pausas.'],
   ]) {
-    const source = link === 'Mi perfil' ? page : mobile;
-    await source.getByRole('link', { name: link, exact: true }).click();
+    if (link === 'Mi perfil') await navigate(page, link);
+    else await mobile.getByRole('link', { name: link, exact: true }).click();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);
   }
-  await page.getByRole('button', { name: 'Comenzar mi pausa' }).click();
+  await page.getByRole('button', { name: 'Iniciar ahora' }).click();
+  await confirmPause(page);
   await expect(
     page.getByRole('button', { name: 'Siguiente fase' }),
   ).toBeVisible();
@@ -437,7 +644,8 @@ test('la configuración y el historial persisten al cerrar el navegador y excluy
     await expect(
       page.getByRole('heading', { name: 'Tu día, con más pausas.' }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Comenzar mi pausa' }).click();
+    await page.getByRole('button', { name: 'Iniciar ahora' }).click();
+    await confirmPause(page);
     await page.clock.fastForward(300_500);
     await expect(page.getByText('50%', { exact: true })).toBeVisible();
     await context.close();

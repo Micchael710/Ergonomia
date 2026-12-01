@@ -7,7 +7,7 @@ import {
   realVisuals,
 } from '../domain/storage.js';
 import { clock, durationLabel, EYE_DURATION } from '../domain/time.js';
-import { Footer, Header } from './Shared.jsx';
+import { Header } from './Shared.jsx';
 
 const cells = ['Hora', 'Rutina', 'Duración', 'Tipo', 'Estado'];
 
@@ -143,8 +143,6 @@ export default function ResultsPage({
           </tbody>
         </table>
       </section>
-      <p className="foot-hint">El historial se guarda en este navegador.</p>
-      <Footer />
     </section>
   );
 }

@@ -1,6 +1,5 @@
 import Icon from './Icon.jsx';
-import { MotionPoster } from './MotionVideo.jsx';
-import { Footer, Header } from './Shared.jsx';
+import { Header } from './Shared.jsx';
 
 const topics = [
   [
@@ -20,19 +19,48 @@ const topics = [
   ],
 ];
 
+const sources = [
+  [
+    'MTPE Perú · Ergonomía del puesto',
+    'https://www.gob.pe/institucion/mtpe/informes-publicaciones/1491433-guia-de-buenas-practicas-ergonomicas-para-el-trabajo-remoto-durante-el-confinamiento-por-covid-19',
+  ],
+  [
+    'INSST · Pausas frente a pantallas',
+    'https://www.insst.es/documentacion/material-tecnico/preguntas-tecnicas-frecuentes-gestion-prl/riesgos-ergonomicos/trabajo-con-pantallas-de-visualizacion',
+  ],
+  [
+    'MINEDU Perú · Pausas activas',
+    'https://www.minedu.gob.pe/politicas/docencia/pdf/cartilla-de-salud-docente-pausas-activas.pdf#page=3',
+  ],
+  [
+    'MedlinePlus · Regla 20‑20‑20',
+    'https://medlineplus.gov/spanish/eyecare.html',
+  ],
+  [
+    'UPV · Método RULA',
+    'https://www.ergonautas.upv.es/metodos/rula/rula-ayuda.php',
+  ],
+];
+
 export default function ErgonomicsPage() {
   return (
-    <section className="screen" aria-label="Base ergonómica">
+    <section className="screen ergonomics-screen" aria-label="Base ergonómica">
       <Header
         eyebrow="Fundamento ergonómico"
         title="Tu espacio también cuenta."
         subtitle="Consejos generales para trabajo administrativo frente a una computadora."
       />
       <div className="edu-lead">
-        <MotionPoster code="P" alt="Postura sentada en el puesto de trabajo" />
+        <img
+          src={import.meta.env.BASE_URL + 'media/puesto-ergonomico.png'}
+          alt="Persona sentada con los pies apoyados frente a un monitor"
+          width={600}
+          height={400}
+          draggable={false}
+        />
         <div>
           <p className="eyebrow">Pequeños cambios, mejor organización</p>
-          <h2>Ajusta también tu puesto de trabajo.</h2>
+          <h2>Una pausa no reemplaza un puesto bien ajustado.</h2>
           <p>
             Las rutinas ayudan a interrumpir períodos prolongados en una misma
             postura. También es importante ajustar la pantalla, el asiento y los
@@ -51,7 +79,28 @@ export default function ErgonomicsPage() {
           </article>
         ))}
       </div>
-      <Footer />
+      <section className="card edu-references" aria-labelledby="rula-heading">
+        <h2 id="rula-heading">Relación con RULA</h2>
+        <p>
+          RULA ayuda a evaluar el riesgo postural. El grupo A analiza brazos,
+          antebrazos y muñecas. El grupo B considera cuello, tronco y piernas.
+          El proyecto toma esas zonas como referencia para organizar las pausas.
+        </p>
+        <p>
+          La evaluación individual del puesto requiere orientación profesional.
+        </p>
+        <div className="faux-divider" aria-hidden="true" />
+        <h3>Fuentes de referencia del proyecto</h3>
+        <ul className="source-list">
+          {sources.map(([label, url]) => (
+            <li key={url}>
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
     </section>
   );
 }

@@ -11,6 +11,14 @@ const names = {
   C: 'caminar',
 };
 const pngPosters = new Set(['P', 'N', 'M', 'E', 'H', 'L', 'C', 'G']);
+export function routinePreview(rid, portrait = false) {
+  const suffix = portrait ? '-portrait' : '';
+  return import.meta.env.BASE_URL + 'media/routines/' + rid + suffix + '.webp';
+}
+
+export function nextPauseImage(rid) {
+  return import.meta.env.BASE_URL + 'media/next-pause/' + rid + '.png';
+}
 
 export function motionMedia(code) {
   const base = import.meta.env.BASE_URL + 'media/' + names[code];
