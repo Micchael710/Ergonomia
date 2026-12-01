@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import {
   ExercisePage,
   PreparePage,
@@ -87,6 +87,10 @@ export default function App() {
   const checkingReminder = useRef(false);
 
   const { journal, storageOk, update } = useJournal();
+  const { theme } = journal.profile;
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
   const timer = useActivity(signedIn, journal, finish);
   const { activity } = timer;
   const sessions = realActive(journal, day);
@@ -293,6 +297,13 @@ export default function App() {
       show('Jornada y preferencias guardadas.');
     }
     return result.saved;
+  }
+
+  function changeTheme(theme) {
+    void update((saved) => ({
+      ...saved,
+      profile: { ...saved.profile, theme },
+    }));
   }
 
   async function postponeSlot(key) {
@@ -508,7 +519,13 @@ export default function App() {
       );
       break;
     case 'registro':
-      content = <ProfilePage profile={journal.profile} save={saveProfile} />;
+      content = (
+        <ProfilePage
+          profile={journal.profile}
+          save={saveProfile}
+          changeTheme={changeTheme}
+        />
+      );
       break;
     case 'resultados':
       content = (
@@ -600,6 +617,8 @@ export default function App() {
       page={page}
       name={journal.profile.name}
       profileActivity={journal.profile.activity}
+      theme={theme}
+      changeTheme={changeTheme}
       warning={warning}
       onLogout={logout}
       pendingSlots={slots.filter((slot) => slot.status !== 'done')}

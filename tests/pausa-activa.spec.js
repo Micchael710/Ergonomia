@@ -66,6 +66,40 @@ async function confirmPause(page) {
     .click();
 }
 
+test('el tema del perfil se aplica a toda la página y se conserva al recargar', async ({
+  page,
+}) => {
+  await open(page);
+  const root = page.locator('html');
+  const body = page.locator('body');
+  const lightBackground = await body.evaluate(
+    (element) => getComputedStyle(element).backgroundColor,
+  );
+  const activateDark = page.getByRole('button', { name: 'Activar modo oscuro' });
+  const activateLight = page.getByRole('button', { name: 'Activar modo claro' });
+
+  await navigate(page, 'Mi perfil');
+  const theme = page.getByLabel('Tema de la página');
+  await expect(theme).toHaveValue('light');
+  await theme.selectOption('dark');
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await expect(body).not.toHaveCSS('background-color', lightBackground);
+  await activateLight.click();
+  await expect(theme).toHaveValue('light');
+  await activateDark.click();
+  await expect(theme).toHaveValue('dark');
+
+  await navigate(page, 'Rutinas');
+  await page.reload();
+  await expect(root).toHaveCSS('color-scheme', 'dark');
+  await navigate(page, 'Mi perfil');
+  await expect(theme).toHaveValue('dark');
+  await theme.selectOption('light');
+  await expect(body).toHaveCSS('background-color', lightBackground);
+  await page.reload();
+  await expect(theme).toHaveValue('light');
+});
+
 test('inicio y cierre de sesión, perfil, jornada y posposición de 10 minutos', async ({
   page,
 }) => {

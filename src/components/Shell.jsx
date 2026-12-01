@@ -182,6 +182,8 @@ export function Shell({
   page,
   name,
   profileActivity,
+  theme,
+  changeTheme,
   warning,
   onLogout,
   pendingSlots,
@@ -191,6 +193,8 @@ export function Shell({
   scrollContainer,
   children,
 }) {
+  const dark = theme === 'dark';
+  const themeLabel = dark ? 'Activar modo claro' : 'Activar modo oscuro';
   return (
     <div className="app">
       <aside className="sidebar">
@@ -229,6 +233,15 @@ export function Shell({
               pendingSlots={pendingSlots}
               visualReminder={visualReminder}
             />
+            <button
+              type="button"
+              className="top-icon icon-button theme-toggle"
+              aria-label={themeLabel}
+              title={themeLabel}
+              onClick={() => changeTheme(dark ? 'light' : 'dark')}
+            >
+              <Icon name={dark ? 'sun' : 'moon'} />
+            </button>
             <ProfileMenu
               name={name}
               activity={profileActivity}

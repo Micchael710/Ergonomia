@@ -155,7 +155,7 @@ export function SchedulePage({
   );
 }
 
-export function ProfilePage({ profile, save }) {
+export function ProfilePage({ profile, save, changeTheme }) {
   const { submit, error, saving } = useSettingsSubmit(save, true);
   return (
     <section className="screen" aria-label="Mi perfil">
@@ -194,6 +194,16 @@ export function ProfilePage({ profile, save }) {
             </select>
           </label>
           <ScheduleFields profile={profile} />
+          <label className="field">
+            Tema de la página
+            <select
+              value={profile.theme}
+              onChange={(event) => changeTheme(event.currentTarget.value)}
+            >
+              <option value="light">Claro</option>
+              <option value="dark">Oscuro</option>
+            </select>
+          </label>
           <button className="primary-btn" disabled={saving}>
             Guardar y continuar
           </button>

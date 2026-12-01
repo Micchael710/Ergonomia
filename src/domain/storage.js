@@ -9,6 +9,7 @@ export const CHECKPOINT_KEY = JOURNAL_KEY + '_exercise';
 export const defaultProfile = {
   name: '',
   activity: 'Trabajo administrativo',
+  theme: 'light',
   start: '08:00',
   end: '16:00',
   pauseRoutines: ['full', 'neck'],
@@ -34,6 +35,7 @@ export function readJournal() {
     throw new Error('Formato de almacenamiento inválido');
   }
   const profile = { ...defaultProfile, ...value.profile };
+  profile.theme = profile.theme === 'dark' ? 'dark' : defaultProfile.theme;
   profile.pauseRoutines = defaultProfile.pauseRoutines.map((fallback, index) => {
     const rid = profile.pauseRoutines?.[index];
     return Object.hasOwn(titles, rid) ? rid : fallback;
