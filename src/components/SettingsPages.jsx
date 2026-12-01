@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { validSchedule } from '../domain/time.js';
 import Agenda from './Agenda.jsx';
-import MotionVideo from './MotionVideo.jsx';
+import { MotionPoster } from './MotionVideo.jsx';
 import { Footer, Header } from './Shared.jsx';
 
 const activities = [
@@ -192,11 +192,7 @@ export function ProfilePage({ profile, save }) {
           </p>
         </form>
         <aside className="registration-display">
-          <MotionVideo
-            code="N"
-            label="Inclinación lateral suave del cuello"
-            respectMotion
-          />
+          <MotionPoster code="N" alt="Postura para la inclinación del cuello" />
           <h2>Haz espacio para moverte.</h2>
           <p>Dos pausas activas al día con rutinas de hasta cinco minutos.</p>
         </aside>

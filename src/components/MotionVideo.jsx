@@ -1,6 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motionMedia } from '../domain/media.js';
 
+export function MotionPoster({ code, className, alt = '' }) {
+  return <img className={className} src={motionMedia(code).poster} alt={alt} />;
+}
+
 export default function MotionVideo({
   code,
   className = '',

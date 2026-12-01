@@ -1,5 +1,5 @@
 import Icon from './Icon.jsx';
-import MotionVideo from './MotionVideo.jsx';
+import { MotionPoster } from './MotionVideo.jsx';
 import { Footer, Header } from './Shared.jsx';
 
 const topics = [
@@ -29,11 +29,7 @@ export default function ErgonomicsPage() {
         subtitle="Consejos generales para trabajo administrativo frente a una computadora."
       />
       <div className="edu-lead">
-        <MotionVideo
-          code="P"
-          label="Movimiento suave sentado en el puesto de trabajo"
-          respectMotion
-        />
+        <MotionPoster code="P" alt="Postura sentada en el puesto de trabajo" />
         <div>
           <p className="eyebrow">Pequeños cambios, mejor organización</p>
           <h2>Ajusta también tu puesto de trabajo.</h2>

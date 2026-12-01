@@ -25,6 +25,7 @@ export function countdown(ms) {
 }
 
 export function durationLabel(seconds, alwaysSeconds = false) {
+  if (!alwaysSeconds && seconds < 60) return seconds + ' s';
   const minutes = Math.floor(seconds / 60);
   const remainder = seconds % 60;
   return (

@@ -6,10 +6,12 @@ import {
 } from '../domain/routines.js';
 import { durationLabel } from '../domain/time.js';
 import Icon from './Icon.jsx';
-import MotionVideo from './MotionVideo.jsx';
+import { MotionPoster } from './MotionVideo.jsx';
 
 export default function RoutineCard({ rid, start, limit }) {
   const title = titles[rid];
+  const blocks = routineBlocks[rid];
+  const steps = blocks.length;
   return (
     <article className="routine-card">
       <button
@@ -18,19 +20,15 @@ export default function RoutineCard({ rid, start, limit }) {
         disabled={limit}
         onClick={() => start(rid)}
       >
-        <MotionVideo
-          className="routine-photo"
-          code={routineBlocks[rid][0]}
-          respectMotion
-        />
-        <span className="animation-chip">Animación</span>
+        <MotionPoster className="routine-photo" code={blocks[0]} />
       </button>
       <div className="routine-body">
         <h3>{title}</h3>
         <p>{descriptions[rid]}</p>
         <div className="routine-bottom">
           <span>
-            {durationLabel(secondsOf(rid))} · {routineBlocks[rid].length} pasos
+            {durationLabel(secondsOf(rid))} · {steps}{' '}
+            {steps === 1 ? 'paso' : 'pasos'}
           </span>
           <button
             className="play-circle"

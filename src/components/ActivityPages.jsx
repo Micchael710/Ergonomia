@@ -9,7 +9,7 @@ import {
 import { countdown, durationLabel } from '../domain/time.js';
 import { remainingTotal } from '../domain/timers.js';
 import Icon from './Icon.jsx';
-import MotionVideo from './MotionVideo.jsx';
+import MotionVideo, { MotionPoster } from './MotionVideo.jsx';
 
 function Preview({ title, close, closeLabel, compact, children }) {
   return (
@@ -211,13 +211,7 @@ export function VisualPage({
       compact
     >
       <div className="preview-columns">
-        <MotionVideo
-          code="G"
-          className="preview-art"
-          label="Movimiento suave sentado"
-          playing={!completed}
-          respectMotion
-        />
+        <MotionPoster code="G" className="preview-art" />
         <div className="preview-copy">
           <p className="eyebrow">Regla 20-20-20</p>
           <h2>
@@ -281,12 +275,7 @@ export function ReminderPage({ slot, start, postpone, close }) {
       compact
     >
       <div className="preview-columns">
-        <MotionVideo
-          code="C"
-          className="preview-art"
-          label="Demostración de levantarse y caminar"
-          respectMotion
-        />
+        <MotionPoster code="C" className="preview-art" />
         <div className="preview-copy">
           <p className="eyebrow">Es hora de una pausa</p>
           <h2>Un momento para moverte.</h2>

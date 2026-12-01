@@ -16,11 +16,11 @@ export const zones = {
 };
 export const routineBlocks = {
   full: ['N', 'H', 'M', 'P', 'E', 'L', 'C'],
-  neck: ['N', 'G', 'H', 'P', 'M', 'C'],
-  shoulders: ['H', 'T', 'P', 'N', 'M', 'C'],
-  wrists: ['M', 'U', 'H', 'P', 'N', 'C'],
-  back: ['E', 'L', 'P', 'N', 'H', 'C'],
-  legs: ['L', 'E', 'H', 'N', 'C'],
+  neck: ['N', 'G'],
+  shoulders: ['H'],
+  wrists: ['M', 'U'],
+  back: ['E'],
+  legs: ['L'],
 };
 const phasesFrom = (arr) => arr.map(([name, secs]) => ({ name, secs }));
 export const movements = {
@@ -133,10 +133,10 @@ export const movements = {
 export const descriptions = {
   full: 'Cuello, hombros, manos, espalda y piernas.',
   neck: 'Inclinación y giro suaves, sin elevar hombros.',
-  shoulders: 'Cruce de brazo y apertura de pecho.',
-  wrists: 'Flexión suave de muñeca, sin rebotes.',
-  back: 'Rodilla al pecho con apoyo bajo el muslo.',
-  legs: 'Talón apoyado y espalda recta.',
+  shoulders: 'Estiramiento cruzado de cada hombro.',
+  wrists: 'Estiramientos de muñeca con la palma hacia abajo y hacia arriba.',
+  back: 'Estiramiento lumbar sentado, llevando cada rodilla hacia el pecho.',
+  legs: 'Estiramiento de la parte posterior de cada muslo con el talón apoyado.',
 };
 
 export const routines = Object.keys(routineBlocks);

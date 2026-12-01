@@ -285,29 +285,30 @@ test('avisa la pausa programada en la aplicación y respeta la posposición', as
   ).toContainText('Programada');
 });
 
-test('reproduce la recomendada, las seis tarjetas y los diez videos locales', async ({
+test('anima la pausa recomendada y el ejercicio, con vistas previas estáticas', async ({
   page,
 }) => {
   await open(page);
   const hero = page.locator('.hero-art video');
+  await expect(page.locator('video')).toHaveCount(1);
+  await expect(page.locator('.home-cards .routine-photo')).toHaveCount(3);
   await expect
     .poll(() => hero.evaluate((video) => video.currentTime))
     .toBeGreaterThan(0);
   await navigate(page, 'Rutinas');
-  await expect(page.locator('.routine-card')).toHaveCount(6);
-  for (const video of await page.locator('.routine-card video').all()) {
-    await video.scrollIntoViewIfNeeded();
+  const posters = page.locator('.routine-card img');
+  await expect(posters).toHaveCount(6);
+  await expect(page.locator('video')).toHaveCount(0);
+  for (const poster of await posters.all()) {
     await expect
-      .poll(() => video.evaluate((element) => element.readyState))
-      .toBeGreaterThanOrEqual(2);
-    await expect
-      .poll(() => video.evaluate((element) => element.currentTime))
+      .poll(() => poster.evaluate((image) => image.naturalWidth))
       .toBeGreaterThan(0);
   }
   await page
     .getByRole('button', { name: 'Iniciar Una pausa completa' })
     .click();
   const movement = page.locator('.exercise-motion');
+  await expect(page.locator('video')).toHaveCount(1);
   await expect
     .poll(() => movement.evaluate((video) => video.currentTime))
     .toBeGreaterThan(0);

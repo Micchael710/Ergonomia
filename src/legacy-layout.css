@@ -713,13 +713,12 @@ h2.serif {
   justify-content: center;
   padding: 30px;
 }
-.registration-display video {
+.registration-display img {
   width: min(78%, 330px);
   height: 315px;
   object-fit: contain;
   object-position: center;
   border-radius: 10px;
-  mix-blend-mode: multiply;
 }
 .registration-display h2 {
   font-family: Georgia, serif;
@@ -944,7 +943,7 @@ h2.serif {
   gap: 20px;
   align-items: center;
 }
-.edu-lead video {
+.edu-lead img {
   height: 160px;
   width: 170px;
   object-fit: contain;
@@ -1298,7 +1297,7 @@ h2.serif {
   .registration-display {
     min-height: 330px;
   }
-  .registration-display video {
+  .registration-display img {
     height: 250px;
   }
   .edu-grid {
@@ -1380,7 +1379,7 @@ h2.serif {
     flex-direction: column;
     align-items: flex-start;
   }
-  .edu-lead video {
+  .edu-lead img {
     max-width: 100%;
     width: 100%;
   }

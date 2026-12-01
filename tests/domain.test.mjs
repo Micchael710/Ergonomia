@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { recordActivity } from '../src/domain/journal.js';
-import { routinePhases, secondsOf } from '../src/domain/routines.js';
+import {
+  routineBlocks,
+  routinePhases,
+  secondsOf,
+} from '../src/domain/routines.js';
 import { daySchedule, dueSlot, postpone } from '../src/domain/schedule.js';
 import {
   defaultProfile,
@@ -10,7 +14,12 @@ import {
   realActive,
   realVisuals,
 } from '../src/domain/storage.js';
-import { dayKey, EYE_INTERVAL, validSchedule } from '../src/domain/time.js';
+import {
+  dayKey,
+  durationLabel,
+  EYE_INTERVAL,
+  validSchedule,
+} from '../src/domain/time.js';
 import {
   makeExercise,
   makeVisual,
@@ -22,11 +31,26 @@ import {
 const date = new Date(2026, 11, 1, 9);
 const today = dayKey(date);
 
-test('las seis rutinas preservan sus duraciones y ninguna supera cinco minutos', () => {
+test('cada rutina por zona termina con sus propios ejercicios y la completa dura cinco minutos', () => {
+  assert.deepEqual(routineBlocks, {
+    full: ['N', 'H', 'M', 'P', 'E', 'L', 'C'],
+    neck: ['N', 'G'],
+    shoulders: ['H'],
+    wrists: ['M', 'U'],
+    back: ['E'],
+    legs: ['L'],
+  });
   assert.deepEqual(
     Object.keys(routinePhases).map(secondsOf),
-    [300, 240, 240, 240, 260, 235],
+    [300, 80, 40, 80, 50, 50],
   );
+  for (const rid of Object.keys(routineBlocks)) {
+    const duration = secondsOf(rid) * 1000;
+    const activity = makeExercise(rid, today, null, 'manual', 0);
+    assert.equal(tickActivity(activity, duration - 1).complete, false);
+    assert.equal(tickActivity(activity, duration).complete, true);
+  }
+  assert.equal(durationLabel(secondsOf('shoulders')), '40 s');
 });
 
 test('avanzar a mano contabiliza solo los milisegundos transcurridos y permite completar', () => {
@@ -80,7 +104,7 @@ test('dos pausas reales, límite diario, exclusión de pruebas y descanso visual
   }
   const third = tickActivity(
     makeExercise('legs', today, null, 'manual', 0),
-    235_000,
+    secondsOf('legs') * 1000,
   );
   assert.equal(recordActivity(journal, third, date), null);
   const beforeEnd = tickActivity(makeVisual(today, 0), 19_999);
